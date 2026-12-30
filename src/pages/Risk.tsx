@@ -18,7 +18,7 @@ const bin = (bins: number[], v: number) => bins.findIndex((b) => v < b)
 const CELL = ['bg-emerald-500/10', 'bg-emerald-500/10', 'bg-emerald-500/10', 'bg-amber-500/10', 'bg-amber-500/15', 'bg-orange-500/15', 'bg-orange-500/20', 'bg-rose-500/20', 'bg-rose-500/25']
 
 function HeatMap({ risks, sel, onSel }: { risks: RiskView[]; sel: string; onSel: (id: string) => void }) {
-  const lmPerEvent = (r: RiskView) => (r.o.lm.min + r.o.lm.ml + r.o.lm.max) / 3
+  const lmPerEvent = (r: RiskView) => ((r.o.lm.min + r.o.lm.ml + r.o.lm.max) / 3) * r.lmFactor
   return (
     <div className="flex gap-2">
       <div className="grid h-fit gap-1 w-20 shrink-0 text-right text-[10px] text-slate-500">{[...Y_LABELS].reverse().map((l) => <div key={l} className="h-16 flex items-center justify-end">{l}</div>)}</div>
@@ -193,13 +193,23 @@ export default function Risk({ params }: { params: URLSearchParams }) {
               </a>
             )
           })}
+          {r.regUnmet.map((g) => (
+            <a key={g.obId} href={`#/regintel?r=${g.regId}`} className="flex items-start gap-2 border-t border-slate-800 px-4 py-2.5 hover:bg-slate-800/30">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm text-slate-200">{g.regId} {g.citation} <span className="text-[11px] text-violet-300">regulatory {g.status.toLowerCase()}</span></div>
+                <div className="text-[11px] text-slate-500 truncate">{g.text}</div>
+              </div>
+              <div className="text-[11px] text-slate-500">+10% loss</div>
+            </a>
+          ))}
           <div className="border-t border-slate-800 px-4 py-2 text-[11px] text-slate-500">Vulnerability = {r.vuln.toFixed(2)} (baseline 0.04 + weighted gaps) · inherent {r.inherentVuln.toFixed(2)}</div>
         </Card>
 
         <Card title="FAIR analysis" subtitle="3,000 Monte Carlo years · triangular TEF and loss magnitude · Poisson loss events">
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-md bg-slate-950/60 p-2 ring-1 ring-slate-800"><div className="text-slate-500">Threat events / yr</div><div className="font-mono text-slate-200">{r.o.tef.min} · {r.o.tef.ml} · {r.o.tef.max}</div></div>
-            <div className="rounded-md bg-slate-950/60 p-2 ring-1 ring-slate-800"><div className="text-slate-500">Loss per event</div><div className="font-mono text-slate-200">{usd(r.o.lm.min)} · {usd(r.o.lm.ml)} · {usd(r.o.lm.max)}</div></div>
+            <div className="rounded-md bg-slate-950/60 p-2 ring-1 ring-slate-800"><div className="text-slate-500">Loss per event</div><div className="font-mono text-slate-200">{usd(r.o.lm.min * r.lmFactor)} · {usd(r.o.lm.ml * r.lmFactor)} · {usd(r.o.lm.max * r.lmFactor)}</div>{r.lmFactor > 1 && <div className="text-[10px] text-violet-300">×{r.lmFactor.toFixed(1)} regulatory exposure (fines, notification)</div>}</div>
             <div className="rounded-md bg-slate-950/60 p-2 ring-1 ring-slate-800"><div className="text-slate-500">Loss events / yr</div><div className="font-mono text-slate-200">{r.residual.lef.toFixed(2)} <span className="text-slate-500">(inherent {r.inherent.lef.toFixed(2)})</span></div></div>
             <div className={cx('rounded-md p-2 ring-1', r.out ? 'bg-rose-500/10 ring-rose-500/30' : 'bg-emerald-500/10 ring-emerald-500/30')}><div className="text-slate-400">Residual ALE · P90</div><div className="font-mono text-slate-100">{usd(r.residual.mean)} · {usd(r.residual.p90)}</div></div>
           </div>

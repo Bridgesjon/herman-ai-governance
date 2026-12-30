@@ -4,6 +4,7 @@ import { useQuality } from './qualityStore'
 import { useGrc } from './grcStore'
 import { CONTROLS } from './grc'
 import { FEATURES, assessLaunch, computeRun, type FeatureId, type LaunchCall } from './quality'
+import { useReg } from './useReg'
 import { OBJECTIVES, evalSignal, simulate, vulnOf, type Objective, type Sim, type SignalState } from './fair'
 
 export interface RiskView {
@@ -16,6 +17,8 @@ export interface RiskView {
   residual: Sim
   inherent: Sim
   fixes: { s: SignalState; reduction: number }[]
+  regUnmet: { obId: string; regId: string; citation: string; text: string; status: string }[]
+  lmFactor: number
   out: boolean
   gapSig: string
   treatment: 'No open gaps' | 'Proposed' | 'Accepted' | 'Mitigating' | 'Rejected' | 'Expired' | 'Re-review'
@@ -36,17 +39,21 @@ export function useRisk() {
     return [f.id, assessLaunch(f, q.state.bars[f.id], run, runRec?.n ?? 0, th, accepted[accepted.length - 1] ?? null, stage).recommendation]
   })) as Record<FeatureId, LaunchCall>, [q.state, gov.state.intake])
 
+  const reg = useReg()
   const title = (id: string) => CONTROLS.find((c) => c.id === id)?.title ?? id
   const sims = useMemo(() => OBJECTIVES.map((o) => {
     const signals = o.signals.map((s) => evalSignal(s, { controls: grc.current, launch, gw: gov.state.policies }, title))
+    const regUnmet = reg.filter((r) => r.applicable).flatMap((r) => r.obligations.filter((x) => x.o.objectives.includes(o.id) && (x.status === 'Gap' || x.status === 'Failing')).map((x) => ({ obId: x.o.id, regId: r.u.id, citation: x.o.citation, text: x.o.text, status: x.status })))
+    const lmFactor = 1 + Math.min(0.8, 0.1 * regUnmet.length)
+    const om = { ...o, lm: { min: o.lm.min * lmFactor, ml: o.lm.ml * lmFactor, max: o.lm.max * lmFactor } }
     const vuln = vulnOf(signals)
     const inherentVuln = vulnOf(signals.map((s) => ({ ...s, gap: 1 })))
-    const residual = simulate(o, vuln)
+    const residual = simulate(om, vuln)
     const gaps = signals.filter((s) => s.gap > 0)
-    const fixes = gaps.map((s) => ({ s, reduction: residual.mean - simulate(o, vulnOf(signals.map((x) => (x === s ? { ...x, gap: 0 } : x)))).mean })).sort((a, b) => b.reduction - a.reduction)
-    return { o, signals, gaps, vuln, inherentVuln, residual, inherent: simulate(o, inherentVuln), fixes, gapSig: gaps.map((g) => `${g.key}:${g.gap}`).join(',') }
+    const fixes = gaps.map((s) => ({ s, reduction: residual.mean - simulate(om, vulnOf(signals.map((x) => (x === s ? { ...x, gap: 0 } : x)))).mean })).sort((a, b) => b.reduction - a.reduction)
+    return { o, signals, gaps, vuln, inherentVuln, residual, inherent: simulate(om, inherentVuln), fixes, regUnmet, lmFactor, gapSig: gaps.map((g) => `${g.key}:${g.gap}`).join(',') }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [grc.current, launch, gov.state.policies])
+  }), [grc.current, launch, gov.state.policies, reg])
 
   return useMemo(() => sims.map((s): RiskView => {
     const appetite = grc.state.appetite[s.o.id] ?? s.o.appetite

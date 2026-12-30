@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket, Layers, FileCode2, ClipboardList, Target } from 'lucide-react'
+import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket, Layers, FileCode2, ClipboardList, Target, Landmark } from 'lucide-react'
 import { useStore, useDerived } from './lib/store'
 import { POLICY_VERSION } from './lib/seed'
 import { Toasts, cx } from './components/ui'
@@ -17,6 +17,8 @@ import Iac from './pages/Iac'
 import PolicyCode from './pages/PolicyCode'
 import Compliance from './pages/Compliance'
 import Risk from './pages/Risk'
+import RegIntel from './pages/RegIntel'
+import { useReg } from './lib/useReg'
 import { useRisk } from './lib/useRisk'
 import { useGrc } from './lib/grcStore'
 import { useQuality } from './lib/qualityStore'
@@ -32,6 +34,7 @@ const NAV = [
   { id: 'labeling', label: 'Labeling Ops', icon: Tags },
   { id: 'launch', label: 'Launch Readiness', icon: Rocket },
   { id: 'risk', label: 'Objectives & Risk', icon: Target, section: 'GRC engineering' },
+  { id: 'regintel', label: 'Regulatory Intelligence', icon: Landmark },
   { id: 'compliance', label: 'Compliance as Code', icon: ClipboardList },
   { id: 'iac', label: 'Infrastructure as Code', icon: Layers },
   { id: 'pac', label: 'Policy as Code', icon: FileCode2 },
@@ -52,6 +55,7 @@ export default function App() {
   const quality = useQuality()
   const grc = useGrc()
   const outOfAppetite = useRisk().filter((r) => r.out).length
+  const newRegs = useReg().filter((r) => r.a.assessment === 'New').length
   const failingControls = Object.values(grc.current).filter((r) => r.status === 'fail').length
 
   useEffect(() => {
@@ -66,9 +70,10 @@ export default function App() {
     detection: d.openAlerts.length || undefined,
     compliance: failingControls || undefined,
     risk: outOfAppetite || undefined,
+    regintel: newRegs || undefined,
   }
 
-  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch, iac: Iac, pac: PolicyCode, compliance: Compliance, risk: Risk }[route.page]!
+  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch, iac: Iac, pac: PolicyCode, compliance: Compliance, risk: Risk, regintel: RegIntel }[route.page]!
 
   return (
     <div className="flex h-full">

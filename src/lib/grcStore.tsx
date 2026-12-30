@@ -3,6 +3,7 @@ import type { Severity } from './types'
 import { useStore } from './store'
 import { useQuality } from './qualityStore'
 import { sha256 } from './sha256'
+import { PENDING_UPDATES, type RegState } from './regintel'
 import {
   CONSOLE_CHANGES, CONTROLS, SEED_DRIFT, SEED_RESOURCES, SEED_TF_POLICIES, SLA_DAYS, fixResource, getField, planResources, runControl, seedPlans, setField, violations,
   type CheckResult, type Plan, type PolicyTest, type Resource, type Rule, type TfPolicy,
@@ -27,6 +28,9 @@ interface GState {
   nextPr: number
   appetite: Record<string, number>
   riskDecisions: RiskDecision[]
+  regAssess: Record<string, RegState>
+  regMap: Record<string, string[]>
+  regPulled: { id: string; at: string }[]
 }
 
 const KEY = 'herman-grc-state-v1'
@@ -67,6 +71,18 @@ function initial(): GState {
     code: SEED_RESOURCES, live, plans: seedPlans(SEED_RESOURCES), tfPolicies: SEED_TF_POLICIES,
     driftMeta: { [`${SEED_DRIFT.address}|${SEED_DRIFT.field}`]: { actor: SEED_DRIFT.actor, via: SEED_DRIFT.via, at: ago(3) } },
     runs, evidence: evidence.reverse(), issues, consoleCursor: 0, nextPr: 218, appetite: {},
+    regAssess: {
+      'REG-001': { assessment: 'Applicable', owner: 'Legal · N. Shah', due: '2026-07-15', note: 'Applies to customer-facing assistants and published marketing copy.' },
+      'REG-002': { assessment: 'New', owner: '', due: '', note: '' },
+      'REG-003': { assessment: 'Applicable', owner: 'GRC · K. Iyer', due: '2026-06-01', note: 'Triage and redline agents assessed as potentially high-risk.' },
+      'REG-004': { assessment: 'Applicable', owner: 'CISO office · J. Park', due: '2025-01-31', note: 'NY-regulated subsidiary.' },
+      'REG-005': { assessment: 'New', owner: '', due: '', note: '' },
+      'REG-006': { assessment: 'Applicable', owner: 'AI Quality · M. Chen', due: '2025-03-31', note: 'Adopted as internal GenAI baseline.' },
+      'REG-007': { assessment: 'Applicable', owner: 'GRC · K. Iyer', due: '2027-02-15', note: 'Surveillance audit with BSI.' },
+      'REG-008': { assessment: 'New', owner: '', due: '', note: '' },
+      'REG-009': { assessment: 'Monitor', owner: 'GRC · K. Iyer', due: '', note: 'Voluntary; benchmark only.' },
+    },
+    regMap: {}, regPulled: [],
     riskDecisions: [{ id: 'RD-101', riskId: 'RSK-04', decision: 'Accept', rationale: 'Residual agent risk within appetite; HITL on all write scopes. Revisit after MCP v2 rollout.', owner: 'Platform Security · A. Rivera', at: ago(24 * 20), expiresAt: addDays(ago(24 * 20), 90), gapSig: 'HC-13:1', ale: 1_050_000, execSignoff: false }],
   }
 }
@@ -207,6 +223,29 @@ function useGrcValue() {
       const id = `RD-${101 + ref.current.riskDecisions.length}`
       setState((s) => ({ ...s, riskDecisions: [{ ...d, id, at: new Date().toISOString() }, ...s.riskDecisions] }))
       toast(`${d.riskId} ${d.decision === 'Accept' ? 'accepted' : d.decision === 'Mitigate' ? 'set to mitigate' : 'rejected'} · ${id} logged`, d.decision === 'Reject' ? 'warn' : 'success')
+    },
+    assessReg: (id: string, patch: Partial<RegState>) => {
+      setState((s) => ({ ...s, regAssess: { ...s.regAssess, [id]: { ...(s.regAssess[id] ?? { assessment: 'New', owner: '', due: '', note: '' }), ...patch } } }))
+      if (patch.assessment) toast(`${id} marked ${patch.assessment}`, 'success')
+    },
+    mapObligation: (obId: string, control: string) => {
+      setState((s) => ({
+        ...s, regMap: { ...s.regMap, [obId]: Array.from(new Set([...(s.regMap[obId] ?? []), control])) },
+        issues: s.issues.map((i) => (i.controlId === obId && i.status === 'Open' ? { ...i, status: 'Resolved', resolvedAt: new Date().toISOString() } : i)),
+      }))
+      toast(`${obId} mapped to ${control}`, 'success')
+    },
+    openRegTask: (obId: string, title: string, severity: Severity, dueAt: string) => {
+      if (ref.current.issues.some((i) => i.controlId === obId && i.status === 'Open')) { toast(`${obId} already has an open task`, 'info'); return }
+      const id = `ISS-${300 + ref.current.issues.length}`
+      setState((s) => ({ ...s, issues: [{ id, controlId: obId, title, severity, detail: 'Regulatory obligation has no passing control', openedAt: new Date().toISOString(), dueAt, status: 'Open' }, ...s.issues] }))
+      toast(`${id} opened in the remediation queue`, 'success')
+    },
+    pullRegUpdate: () => {
+      const next = PENDING_UPDATES[ref.current.regPulled.length]
+      if (!next) { toast('Feed is up to date: no new regulatory changes', 'info'); return }
+      setState((s) => ({ ...s, regPulled: [...s.regPulled, { id: next.id, at: new Date().toISOString() }], regAssess: { ...s.regAssess, [next.id]: { assessment: 'New', owner: '', due: '', note: '' } } }))
+      toast(`New regulatory change: ${next.title}`, 'warn')
     },
     reset: () => { localStorage.removeItem(KEY); setState(initial()) },
   }
