@@ -17,7 +17,7 @@ interface State {
 export interface Toast { id: string; msg: string; tone: 'info' | 'success' | 'warn' | 'error' }
 
 const KEY = 'herman-aigov-state-v1'
-const STAGES: IntakeStage[] = ['New Intake', 'Security & Access Review', 'Red Team Check', 'Approved']
+const STAGES: IntakeStage[] = ['New Intake', 'Security & Access Review', 'Red Team Check', 'Eval Gate', 'Approved']
 
 function seedLogs(policies: Policy[], assets: AiAsset[]): GatewayLog[] {
   const out: GatewayLog[] = []
@@ -142,7 +142,8 @@ function useStoreValue() {
       const note =
         next === 'Security & Access Review' ? 'Triage complete: owner, purpose and data classification confirmed'
         : next === 'Red Team Check' ? `Security review passed: scoped Vault role ai-gw/${r.id.toLowerCase()} issued; least-privilege MCP grants [${r.requestedMcps.join(', ') || 'none'}]`
-        : `Red team passed: ${rand(38, 46)}/46 OWASP LLM test cases blocked; HITL enforced on write scopes`
+        : next === 'Eval Gate' ? `Red team passed: ${rand(38, 46)}/46 OWASP LLM test cases blocked; HITL enforced on write scopes`
+        : 'Eval gate passed: quality bar met and launch decision recorded'
       setState((s) => {
         let assets = s.assets
         if (next === 'Approved') {

@@ -5,7 +5,7 @@ export type DataClass = 'Public' | 'Internal' | 'Confidential' | 'Restricted'
 export type Decision = 'ALLOW' | 'MASK' | 'BLOCK'
 export type PolicyAction = 'BLOCK' | 'MASK' | 'ALERT'
 export type Role = 'Analyst' | 'Engineer' | 'Admin' | 'Contractor'
-export type IntakeStage = 'New Intake' | 'Security & Access Review' | 'Red Team Check' | 'Approved' | 'Rejected'
+export type IntakeStage = 'New Intake' | 'Security & Access Review' | 'Red Team Check' | 'Eval Gate' | 'Approved' | 'Rejected'
 export type AlertStatus = 'Open' | 'Investigating' | 'Resolved' | 'Escalated'
 export type Severity = 'Low' | 'Medium' | 'High' | 'Critical'
 

@@ -19,6 +19,9 @@ const RESPONSIBILITIES = [
   ['Instrument observability, tracing and audit logging', 'Tracing & Audit', '#/observability', ['ISO:A.6.2.8', 'NIST:MEASURE 2.4']],
   ['Engineer detections for AI misuse and run triage', 'Detection & Alerts', '#/detection', ['ATLAS:AML.T0051.001', 'NIST:MANAGE 4.3']],
   ['Partner with red team on adversarial testing before launch', 'Intake → Red Team Check', '#/intake', ['NIST:MEASURE 2.7', 'OWASP:LLM01']],
+  ['Build eval frameworks: test sets, accuracy/agreement metrics, LLM-judge calibration', 'Eval Lab', '#/evals', ['NIST:MEASURE 2.5', 'NIST:MEASURE 4.2', 'ISO:A.6.2.4']],
+  ['Write labeling guidelines and run vendor labeling with agreement checks', 'Labeling Ops', '#/labeling', ['ISO:A.7.4', 'ISO:A.10.3']],
+  ['Define "good enough to launch" and bring a go/no-go recommendation', 'Launch Readiness → Intake eval gate', '#/launch', ['NIST:MANAGE 1.1', 'ISO:A.6.2.5']],
   ['Map controls to NIST AI RMF, ISO/IEC 42001, OWASP LLM, MITRE ATLAS', 'Command Center + crosswalk below', '#/overview', ['NIST:GOVERN 1.4', 'ISO:A.2.2']],
 ] as const
 

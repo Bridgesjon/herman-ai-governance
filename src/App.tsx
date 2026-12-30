@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket } from 'lucide-react'
 import { useStore, useDerived } from './lib/store'
 import { POLICY_VERSION } from './lib/seed'
 import { Toasts, cx } from './components/ui'
@@ -10,16 +10,23 @@ import Gateway from './pages/Gateway'
 import Observability from './pages/Observability'
 import Detection from './pages/Detection'
 import Architecture from './pages/Architecture'
+import EvalLab from './pages/EvalLab'
+import Labeling from './pages/Labeling'
+import Launch from './pages/Launch'
+import { useQuality } from './lib/qualityStore'
 
 const NAV = [
-  { id: 'overview', label: 'Command Center', icon: LayoutDashboard },
+  { id: 'overview', label: 'Command Center', icon: LayoutDashboard, section: 'Governance' },
   { id: 'inventory', label: 'AI Inventory & Shadow AI', icon: Boxes },
   { id: 'intake', label: 'Intake & Triage', icon: ClipboardCheck },
   { id: 'gateway', label: 'Gateway & Guardrails', icon: ShieldCheck },
   { id: 'observability', label: 'Tracing & Audit', icon: Activity },
   { id: 'detection', label: 'Detection & Alerts', icon: Siren },
-  { id: 'architecture', label: 'Architecture', icon: Network },
-] as const
+  { id: 'evals', label: 'Eval Lab', icon: FlaskConical, section: 'AI quality & launch' },
+  { id: 'labeling', label: 'Labeling Ops', icon: Tags },
+  { id: 'launch', label: 'Launch Readiness', icon: Rocket },
+  { id: 'architecture', label: 'Architecture', icon: Network, section: 'Reference' },
+] as { id: string; label: string; icon: typeof Network; section?: string }[]
 
 function parseHash() {
   const h = window.location.hash.replace(/^#\/?/, '')
@@ -32,6 +39,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const { live, actions } = useStore()
   const d = useDerived()
+  const quality = useQuality()
 
   useEffect(() => {
     const on = () => { setRoute(parseHash()); setMenuOpen(false); document.getElementById('main')?.scrollTo(0, 0) }
@@ -45,7 +53,7 @@ export default function App() {
     detection: d.openAlerts.length || undefined,
   }
 
-  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture }[route.page]!
+  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch }[route.page]!
 
   return (
     <div className="flex h-full">
@@ -62,11 +70,14 @@ export default function App() {
           {NAV.map((n) => {
             const active = route.page === n.id
             return (
-              <a key={n.id} href={`#/${n.id}`} className={cx('flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors', active ? 'bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200')}>
+              <div key={n.id}>
+              {n.section && <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-600">{n.section}</div>}
+              <a href={`#/${n.id}`} className={cx('flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors', active ? 'bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200')}>
                 <n.icon className="h-4 w-4" />
                 <span className="flex-1">{n.label}</span>
                 {counts[n.id] !== undefined && <span className={cx('rounded-full px-1.5 text-[10px] font-semibold', n.id === 'detection' ? 'bg-rose-500/20 text-rose-300' : n.id === 'inventory' ? 'bg-violet-500/20 text-violet-300' : 'bg-amber-500/20 text-amber-300')}>{counts[n.id]}</span>}
               </a>
+              </div>
             )
           })}
         </nav>
@@ -74,7 +85,7 @@ export default function App() {
           <div className="rounded-md bg-slate-900 px-3 py-2 text-[11px] text-slate-500 leading-relaxed">
             Demo environment · all data is simulated and stored in your browser.
           </div>
-          <button className="btn-ghost btn-xs w-full justify-center" onClick={actions.reset}><RotateCcw className="h-3.5 w-3.5" /> Reset demo data</button>
+          <button className="btn-ghost btn-xs w-full justify-center" onClick={() => { quality.actions.reset(); actions.reset() }}><RotateCcw className="h-3.5 w-3.5" /> Reset demo data</button>
         </div>
       </aside>
       {menuOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} />}
@@ -94,7 +105,7 @@ export default function App() {
           </div>
         </header>
         <main id="main" className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1440px] p-4 lg:p-6 animate-fadein" key={route.page}>
+          <div className="mx-auto max-w-[1440px] p-4 lg:p-6 animate-fadein" key={`${route.page}?${route.params.toString()}`}>
             <Page params={route.params} />
           </div>
         </main>

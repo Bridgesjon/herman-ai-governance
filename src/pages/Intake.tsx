@@ -5,10 +5,11 @@ import { scoreIntake, SCOPES, MCP_SERVERS, PROVIDERS } from '../lib/risk'
 import type { AssetType, DataClass, IntakeStage } from '../lib/types'
 import { Badge, Card, PageHeader, RiskBadge, cx, riskTone } from '../components/ui'
 import { timeAgo } from '../lib/util'
+import { FEATURES } from '../lib/quality'
 
-const COLUMNS: IntakeStage[] = ['New Intake', 'Security & Access Review', 'Red Team Check', 'Approved', 'Rejected']
-const NEXT_LABEL: Partial<Record<IntakeStage, string>> = { 'New Intake': 'Start security review', 'Security & Access Review': 'Send to red team', 'Red Team Check': 'Approve' }
-const COL_ACCENT: Record<IntakeStage, string> = { 'New Intake': 'bg-sky-400', 'Security & Access Review': 'bg-amber-400', 'Red Team Check': 'bg-orange-400', Approved: 'bg-emerald-400', Rejected: 'bg-rose-400' }
+const COLUMNS: IntakeStage[] = ['New Intake', 'Security & Access Review', 'Red Team Check', 'Eval Gate', 'Approved', 'Rejected']
+const NEXT_LABEL: Partial<Record<IntakeStage, string>> = { 'New Intake': 'Start security review', 'Security & Access Review': 'Send to red team', 'Red Team Check': 'Send to eval gate', 'Eval Gate': 'Approve' }
+const COL_ACCENT: Record<IntakeStage, string> = { 'New Intake': 'bg-sky-400', 'Security & Access Review': 'bg-amber-400', 'Red Team Check': 'bg-orange-400', 'Eval Gate': 'bg-violet-400', Approved: 'bg-emerald-400', Rejected: 'bg-rose-400' }
 
 const EMPTY = { title: '', submitter: '', purpose: '', provider: 'Anthropic', assetType: 'Agent' as AssetType, dataClassification: 'Internal' as DataClass, requestedScopes: [] as string[], requestedMcps: [] as string[] }
 
@@ -100,7 +101,7 @@ export default function Intake() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-3">
         {COLUMNS.map((col) => {
           const items = state.intake.filter((r) => r.stage === col)
           return (
@@ -132,9 +133,14 @@ export default function Intake() {
                         {r.notes.map((n, i) => <p key={i} className="text-[11px] text-slate-500 flex gap-1"><ChevronRight className="h-3 w-3 mt-0.5 shrink-0" />{n}</p>)}
                       </div>
                     )}
-                    {NEXT_LABEL[r.stage] && (
+                    {r.stage === 'Eval Gate' && FEATURES.some((f) => f.intakeId === r.id) ? (
                       <div className="mt-3 flex gap-1.5">
-                        <button className={cx('btn-xs flex-1 justify-center', r.stage === 'Red Team Check' ? 'btn bg-emerald-600 hover:bg-emerald-500 text-white' : 'btn-secondary')} onClick={() => actions.advanceIntake(r.id)}>{NEXT_LABEL[r.stage]}</button>
+                        <a href={`#/launch?f=${FEATURES.find((f) => f.intakeId === r.id)!.id}`} className="btn btn-xs flex-1 justify-center bg-violet-600 hover:bg-violet-500 text-white">Open launch review</a>
+                        <button className="btn-ghost btn-xs hover:!text-rose-300" title="Reject" onClick={() => actions.rejectIntake(r.id)}><X className="h-3.5 w-3.5" /></button>
+                      </div>
+                    ) : NEXT_LABEL[r.stage] && (
+                      <div className="mt-3 flex gap-1.5">
+                        <button className={cx('btn-xs flex-1 justify-center', r.stage === 'Eval Gate' ? 'btn bg-emerald-600 hover:bg-emerald-500 text-white' : 'btn-secondary')} onClick={() => actions.advanceIntake(r.id)}>{NEXT_LABEL[r.stage]}</button>
                         <button className="btn-ghost btn-xs hover:!text-rose-300" title="Reject" onClick={() => actions.rejectIntake(r.id)}><X className="h-3.5 w-3.5" /></button>
                       </div>
                     )}

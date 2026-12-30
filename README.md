@@ -9,3 +9,9 @@ npm install
 npm run dev      # development
 npm run build && npm run preview   # production build
 ```
+
+## AI quality & launch
+
+- **Eval Lab** — run prompt versions against golden test sets; accuracy, precision/recall, Cohen's κ, LLM-judge calibration against human reviewers, and human-in-the-loop routing.
+- **Labeling Ops** — reviewer guidelines, vendor labeling batches, Fleiss κ agreement, adjudication, spot checks, and promotion of verified labels into golden sets.
+- **Launch Readiness** — per-feature quality bars, evidence, Go / Conditional Go / No-go recommendation, decision log, and the intake Eval gate.

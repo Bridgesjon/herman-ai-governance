@@ -78,7 +78,7 @@ export function AlertStatusBadge({ status }: { status: AlertStatus }) {
 }
 
 export function StageBadge({ stage }: { stage: IntakeStage }) {
-  const tone: Tone = stage === 'Approved' ? 'green' : stage === 'Rejected' ? 'red' : stage === 'Red Team Check' ? 'orange' : stage === 'New Intake' ? 'sky' : 'amber'
+  const tone: Tone = stage === 'Approved' ? 'green' : stage === 'Rejected' ? 'red' : stage === 'Red Team Check' ? 'orange' : stage === 'Eval Gate' ? 'violet' : stage === 'New Intake' ? 'sky' : 'amber'
   return <Badge tone={tone}>{stage}</Badge>
 }
 
