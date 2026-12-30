@@ -11,6 +11,7 @@ import {
 export interface CheckRun { id: string; at: string; trigger: 'scheduled' | 'event' | 'manual' | 'seed'; results: Record<string, 'pass' | 'fail'> }
 export interface Evidence { id: string; controlId: string; runId: string; at: string; status: 'pass' | 'fail'; detail: string; payload: string; sha256: string }
 export interface Issue { id: string; controlId: string; title: string; severity: Severity; detail: string; openedAt: string; dueAt: string; status: 'Open' | 'Resolved'; resolvedAt?: string }
+export interface RiskDecision { id: string; riskId: string; decision: 'Accept' | 'Mitigate' | 'Reject'; rationale: string; owner: string; at: string; expiresAt?: string; gapSig: string; ale: number; execSignoff: boolean }
 export interface DriftMeta { actor: string; via: string; at: string }
 
 interface GState {
@@ -24,6 +25,8 @@ interface GState {
   issues: Issue[]
   consoleCursor: number
   nextPr: number
+  appetite: Record<string, number>
+  riskDecisions: RiskDecision[]
 }
 
 const KEY = 'herman-grc-state-v1'
@@ -63,14 +66,15 @@ function initial(): GState {
   return {
     code: SEED_RESOURCES, live, plans: seedPlans(SEED_RESOURCES), tfPolicies: SEED_TF_POLICIES,
     driftMeta: { [`${SEED_DRIFT.address}|${SEED_DRIFT.field}`]: { actor: SEED_DRIFT.actor, via: SEED_DRIFT.via, at: ago(3) } },
-    runs, evidence: evidence.reverse(), issues, consoleCursor: 0, nextPr: 218,
+    runs, evidence: evidence.reverse(), issues, consoleCursor: 0, nextPr: 218, appetite: {},
+    riskDecisions: [{ id: 'RD-101', riskId: 'RSK-04', decision: 'Accept', rationale: 'Residual agent risk within appetite; HITL on all write scopes. Revisit after MCP v2 rollout.', owner: 'Platform Security · A. Rivera', at: ago(24 * 20), expiresAt: addDays(ago(24 * 20), 90), gapSig: 'HC-13:1', ale: 1_050_000, execSignoff: false }],
   }
 }
 
 function load(): GState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as GState
+    if (raw) return { ...initial(), ...(JSON.parse(raw) as Partial<GState>) }
   } catch { /* ignore */ }
   return initial()
 }
@@ -197,6 +201,12 @@ function useGrcValue() {
       }))
       const p = ref.current.tfPolicies.find((x) => x.id === id)!
       toast(`${id} v${p.history.length + 1} published to the policy bundle`, 'success')
+    },
+    setAppetite: (objectiveId: string, usd: number) => setState((s) => ({ ...s, appetite: { ...s.appetite, [objectiveId]: usd } })),
+    decideRisk: (d: Omit<RiskDecision, 'id' | 'at'>) => {
+      const id = `RD-${101 + ref.current.riskDecisions.length}`
+      setState((s) => ({ ...s, riskDecisions: [{ ...d, id, at: new Date().toISOString() }, ...s.riskDecisions] }))
+      toast(`${d.riskId} ${d.decision === 'Accept' ? 'accepted' : d.decision === 'Mitigate' ? 'set to mitigate' : 'rejected'} · ${id} logged`, d.decision === 'Reject' ? 'warn' : 'success')
     },
     reset: () => { localStorage.removeItem(KEY); setState(initial()) },
   }

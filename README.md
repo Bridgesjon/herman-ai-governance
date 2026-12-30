@@ -18,6 +18,8 @@ npm run build && npm run preview   # production build
 
 ## GRC engineering
 
+- **Objectives & Risk** — business objectives defined as code and linked to the controls, gateway policies and launch evals that support them. Risks are generated from implementation gaps and quantified with a FAIR-style Monte Carlo model (annual loss, P90, loss exceedance curve), with editable risk appetite and an accept / mitigate / reject workflow.
+
 - **Compliance as Code** — 15 controls defined as YAML and mapped to SOC 2, ISO 27001, ISO 42001, NIST AI RMF and OWASP LLM. Each control is an automated check that runs on every change and every minute. Checks produce SHA-256-hashed evidence, open and close remediation issues automatically, and export as OSCAL assessment results.
 - **Infrastructure as Code** — Terraform for the AI platform, with OPA policy checks on every pull request, suggested-fix commits, and drift detection between code and live infrastructure.
 - **Policy as Code** — versioned Rego policies with unit tests, impact preview and publishing for Terraform, plus the AI gateway policy bundle with a regression suite.
