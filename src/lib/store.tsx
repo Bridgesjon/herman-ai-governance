@@ -16,7 +16,7 @@ interface State {
 
 export interface Toast { id: string; msg: string; tone: 'info' | 'success' | 'warn' | 'error' }
 
-const KEY = 'sentinel-aigov-state-v1'
+const KEY = 'herman-aigov-state-v1'
 const STAGES: IntakeStage[] = ['New Intake', 'Security & Access Review', 'Red Team Check', 'Approved']
 
 function seedLogs(policies: Policy[], assets: AiAsset[]): GatewayLog[] {

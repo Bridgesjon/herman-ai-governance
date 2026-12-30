@@ -53,7 +53,7 @@ export default function App() {
         <div className="flex items-center gap-2.5 px-5 h-16 border-b border-slate-800">
           <div className="rounded-md bg-sky-500/15 p-1.5 ring-1 ring-sky-500/30"><ShieldHalf className="h-5 w-5 text-sky-400" /></div>
           <div>
-            <div className="text-sm font-semibold text-white leading-tight">Sentinel</div>
+            <div className="text-sm font-semibold text-white leading-tight">Herman</div>
             <div className="text-[11px] text-slate-500 leading-tight">AI Governance Control Plane</div>
           </div>
           <button className="ml-auto lg:hidden text-slate-400" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
