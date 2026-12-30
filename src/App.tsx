@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket } from 'lucide-react'
+import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket, Layers, FileCode2, ClipboardList } from 'lucide-react'
 import { useStore, useDerived } from './lib/store'
 import { POLICY_VERSION } from './lib/seed'
 import { Toasts, cx } from './components/ui'
@@ -13,6 +13,10 @@ import Architecture from './pages/Architecture'
 import EvalLab from './pages/EvalLab'
 import Labeling from './pages/Labeling'
 import Launch from './pages/Launch'
+import Iac from './pages/Iac'
+import PolicyCode from './pages/PolicyCode'
+import Compliance from './pages/Compliance'
+import { useGrc } from './lib/grcStore'
 import { useQuality } from './lib/qualityStore'
 
 const NAV = [
@@ -25,6 +29,9 @@ const NAV = [
   { id: 'evals', label: 'Eval Lab', icon: FlaskConical, section: 'AI quality & launch' },
   { id: 'labeling', label: 'Labeling Ops', icon: Tags },
   { id: 'launch', label: 'Launch Readiness', icon: Rocket },
+  { id: 'compliance', label: 'Compliance as Code', icon: ClipboardList, section: 'GRC engineering' },
+  { id: 'iac', label: 'Infrastructure as Code', icon: Layers },
+  { id: 'pac', label: 'Policy as Code', icon: FileCode2 },
   { id: 'architecture', label: 'Architecture', icon: Network, section: 'Reference' },
 ] as { id: string; label: string; icon: typeof Network; section?: string }[]
 
@@ -40,6 +47,8 @@ export default function App() {
   const { live, actions } = useStore()
   const d = useDerived()
   const quality = useQuality()
+  const grc = useGrc()
+  const failingControls = Object.values(grc.current).filter((r) => r.status === 'fail').length
 
   useEffect(() => {
     const on = () => { setRoute(parseHash()); setMenuOpen(false); document.getElementById('main')?.scrollTo(0, 0) }
@@ -51,9 +60,10 @@ export default function App() {
     inventory: d.shadowOpen.length || undefined,
     intake: d.pendingIntake.length || undefined,
     detection: d.openAlerts.length || undefined,
+    compliance: failingControls || undefined,
   }
 
-  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch }[route.page]!
+  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch, iac: Iac, pac: PolicyCode, compliance: Compliance }[route.page]!
 
   return (
     <div className="flex h-full">
@@ -62,7 +72,7 @@ export default function App() {
           <div className="rounded-md bg-sky-500/15 p-1.5 ring-1 ring-sky-500/30"><ShieldHalf className="h-5 w-5 text-sky-400" /></div>
           <div>
             <div className="text-sm font-semibold text-white leading-tight">Herman</div>
-            <div className="text-[11px] text-slate-500 leading-tight">AI Governance Control Plane</div>
+            <div className="text-[11px] text-slate-500 leading-tight">AI Governance & GRC</div>
           </div>
           <button className="ml-auto lg:hidden text-slate-400" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X className="h-5 w-5" /></button>
         </div>
@@ -75,7 +85,7 @@ export default function App() {
               <a href={`#/${n.id}`} className={cx('flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors', active ? 'bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200')}>
                 <n.icon className="h-4 w-4" />
                 <span className="flex-1">{n.label}</span>
-                {counts[n.id] !== undefined && <span className={cx('rounded-full px-1.5 text-[10px] font-semibold', n.id === 'detection' ? 'bg-rose-500/20 text-rose-300' : n.id === 'inventory' ? 'bg-violet-500/20 text-violet-300' : 'bg-amber-500/20 text-amber-300')}>{counts[n.id]}</span>}
+                {counts[n.id] !== undefined && <span className={cx('rounded-full px-1.5 text-[10px] font-semibold', n.id === 'detection' || n.id === 'compliance' ? 'bg-rose-500/20 text-rose-300' : n.id === 'inventory' ? 'bg-violet-500/20 text-violet-300' : 'bg-amber-500/20 text-amber-300')}>{counts[n.id]}</span>}
               </a>
               </div>
             )
@@ -85,7 +95,7 @@ export default function App() {
           <div className="rounded-md bg-slate-900 px-3 py-2 text-[11px] text-slate-500 leading-relaxed">
             Demo environment · all data is simulated and stored in your browser.
           </div>
-          <button className="btn-ghost btn-xs w-full justify-center" onClick={() => { quality.actions.reset(); actions.reset() }}><RotateCcw className="h-3.5 w-3.5" /> Reset demo data</button>
+          <button className="btn-ghost btn-xs w-full justify-center" onClick={() => { quality.actions.reset(); grc.actions.reset(); actions.reset() }}><RotateCcw className="h-3.5 w-3.5" /> Reset demo data</button>
         </div>
       </aside>
       {menuOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} />}

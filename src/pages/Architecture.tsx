@@ -22,7 +22,10 @@ const RESPONSIBILITIES = [
   ['Build eval frameworks: test sets, accuracy/agreement metrics, LLM-judge calibration', 'Eval Lab', '#/evals', ['NIST:MEASURE 2.5', 'NIST:MEASURE 4.2', 'ISO:A.6.2.4']],
   ['Write labeling guidelines and run vendor labeling with agreement checks', 'Labeling Ops', '#/labeling', ['ISO:A.7.4', 'ISO:A.10.3']],
   ['Define "good enough to launch" and bring a go/no-go recommendation', 'Launch Readiness → Intake eval gate', '#/launch', ['NIST:MANAGE 1.1', 'ISO:A.6.2.5']],
-  ['Map controls to NIST AI RMF, ISO/IEC 42001, OWASP LLM, MITRE ATLAS', 'Command Center + crosswalk below', '#/overview', ['NIST:GOVERN 1.4', 'ISO:A.2.2']],
+  ['Define controls as code, test them continuously and collect hashed evidence (OSCAL export)', 'Compliance as Code', '#/compliance', ['SOC2:CC7.1', 'ISO27:A.8.15', 'NIST:GOVERN 1.4']],
+  ['Manage AI infrastructure in Terraform with pre-apply policy checks and drift detection', 'Infrastructure as Code', '#/iac', ['SOC2:CC8.1', 'ISO27:A.8.9']],
+  ['Write guardrails as versioned, unit-tested Rego for CI and the AI gateway', 'Policy as Code', '#/pac', ['SOC2:CC8.1', 'ISO27:A.8.32', 'OWASP:LLM01']],
+  ['Map controls to NIST AI RMF, ISO/IEC 42001, OWASP LLM, MITRE ATLAS, SOC 2, ISO 27001', 'Command Center + crosswalk below', '#/overview', ['NIST:GOVERN 1.4', 'ISO:A.2.2']],
 ] as const
 
 export default function Architecture() {

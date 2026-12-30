@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { CheckCircle2, AlertTriangle, XCircle, Info } from 'lucide-react'
 import type { AssetStatus, Decision, RiskTier, Severity, AlertStatus, IntakeStage } from '../lib/types'
-import { FRAMEWORKS, parseTag } from '../lib/frameworks'
+import { TAG_STYLES, parseTag } from '../lib/frameworks'
 import { useStore } from '../lib/store'
 
 export function cx(...c: (string | false | null | undefined)[]) {
@@ -98,7 +98,7 @@ export function DecisionBadge({ decision, flagged, size = 'sm' }: { decision: De
 
 export function FrameworkTag({ tag }: { tag: string }) {
   const { fw, label, title } = parseTag(tag)
-  const f = FRAMEWORKS[fw]
+  const f = TAG_STYLES[fw]
   if (!f) return null
   return <span title={title} className={cx('inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[10.5px] font-mono ring-1 ring-inset cursor-help', f.color, f.ring)}>{label}</span>
 }

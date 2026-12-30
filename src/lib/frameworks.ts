@@ -7,6 +7,14 @@ export const FRAMEWORKS: Record<FrameworkKey, { name: string; short: string; col
   ATLAS: { name: 'MITRE ATLAS', short: 'MITRE ATLAS', color: 'text-rose-300 bg-rose-500/10', ring: 'ring-rose-500/30', hex: '#fb7185' },
 }
 
+export type TagKey = FrameworkKey | 'SOC2' | 'ISO27'
+
+export const TAG_STYLES: Record<TagKey, { name: string; color: string; ring: string }> = {
+  ...FRAMEWORKS,
+  SOC2: { name: 'AICPA SOC 2 Trust Services Criteria (2017)', color: 'text-emerald-300 bg-emerald-500/10', ring: 'ring-emerald-500/30' },
+  ISO27: { name: 'ISO/IEC 27001:2022', color: 'text-teal-300 bg-teal-500/10', ring: 'ring-teal-500/30' },
+}
+
 export const CONTROL_TEXT: Record<string, string> = {
   'NIST:GOVERN 1.4': 'The risk management process and its outcomes are established through transparent policies, procedures, and other controls based on organizational risk priorities.',
   'NIST:GOVERN 1.6': 'Mechanisms are in place to inventory AI systems and are resourced according to organizational risk priorities.',
@@ -43,6 +51,25 @@ export const CONTROL_TEXT: Record<string, string> = {
   'OWASP:LLM05': 'LLM05:2025 Improper Output Handling',
   'OWASP:LLM06': 'LLM06:2025 Excessive Agency',
   'OWASP:LLM07': 'LLM07:2025 System Prompt Leakage',
+  'OWASP:LLM08': 'LLM08:2025 Vector and Embedding Weaknesses',
+  'SOC2:CC6.1': 'Logical access security software, infrastructure and architectures protect information assets',
+  'SOC2:CC6.3': 'Access is role-based, least-privilege and segregated',
+  'SOC2:CC6.6': 'Logical access measures protect against threats from outside system boundaries',
+  'SOC2:CC6.8': 'Controls prevent or detect and act upon unauthorized or malicious software',
+  'SOC2:CC7.1': 'Detection and monitoring procedures identify configuration changes and new vulnerabilities',
+  'SOC2:CC7.2': 'System components are monitored for anomalies indicative of malicious acts',
+  'SOC2:CC7.3': 'Security events are evaluated to determine whether they are incidents',
+  'SOC2:CC8.1': 'Changes are authorized, designed, tested, approved and implemented',
+  'ISO27:A.5.9': 'Inventory of information and other associated assets',
+  'ISO27:A.5.15': 'Access control',
+  'ISO27:A.5.17': 'Authentication information',
+  'ISO27:A.5.26': 'Response to information security incidents',
+  'ISO27:A.8.3': 'Information access restriction',
+  'ISO27:A.8.9': 'Configuration management',
+  'ISO27:A.8.15': 'Logging',
+  'ISO27:A.8.22': 'Segregation of networks',
+  'ISO27:A.8.24': 'Use of cryptography',
+  'ISO27:A.8.32': 'Change management',
   'OWASP:LLM09': 'LLM09:2025 Misinformation',
   'OWASP:LLM10': 'LLM10:2025 Unbounded Consumption',
   'ATLAS:AML.T0024': 'Exfiltration via AI Inference API',
@@ -67,10 +94,10 @@ export const ATLAS_TACTICS: Record<string, string> = {
   'AML.TA0011': 'Impact',
 }
 
-export function parseTag(tag: string): { fw: FrameworkKey; id: string; label: string; title: string } {
-  const [fw, id] = tag.split(':', 2) as [FrameworkKey, string]
+export function parseTag(tag: string): { fw: TagKey; id: string; label: string; title: string } {
+  const [fw, id] = tag.split(':', 2) as [TagKey, string]
   const label =
-    fw === 'NIST' ? `NIST ${id}` : fw === 'ISO' ? `42001 ${id}` : fw === 'OWASP' ? `${id}:2025` : id
-  const title = `${FRAMEWORKS[fw]?.name ?? fw} — ${CONTROL_TEXT[tag] ?? id}`
+    fw === 'NIST' ? `NIST ${id}` : fw === 'ISO' ? `42001 ${id}` : fw === 'OWASP' ? `${id}:2025` : fw === 'SOC2' ? `SOC 2 ${id}` : fw === 'ISO27' ? `27001 ${id}` : id
+  const title = `${TAG_STYLES[fw]?.name ?? fw} — ${CONTROL_TEXT[tag] ?? id}`
   return { fw, id, label, title }
 }

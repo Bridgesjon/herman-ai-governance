@@ -15,3 +15,9 @@ npm run build && npm run preview   # production build
 - **Eval Lab** — run prompt versions against golden test sets; accuracy, precision/recall, Cohen's κ, LLM-judge calibration against human reviewers, and human-in-the-loop routing.
 - **Labeling Ops** — reviewer guidelines, vendor labeling batches, Fleiss κ agreement, adjudication, spot checks, and promotion of verified labels into golden sets.
 - **Launch Readiness** — per-feature quality bars, evidence, Go / Conditional Go / No-go recommendation, decision log, and the intake Eval gate.
+
+## GRC engineering
+
+- **Compliance as Code** — 15 controls defined as YAML and mapped to SOC 2, ISO 27001, ISO 42001, NIST AI RMF and OWASP LLM. Each control is an automated check that runs on every change and every minute. Checks produce SHA-256-hashed evidence, open and close remediation issues automatically, and export as OSCAL assessment results.
+- **Infrastructure as Code** — Terraform for the AI platform, with OPA policy checks on every pull request, suggested-fix commits, and drift detection between code and live infrastructure.
+- **Policy as Code** — versioned Rego policies with unit tests, impact preview and publishing for Terraform, plus the AI gateway policy bundle with a regression suite.
