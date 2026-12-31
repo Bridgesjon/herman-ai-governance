@@ -59,6 +59,8 @@ export const CONTROL_TEXT: Record<string, string> = {
   'SOC2:CC7.1': 'Detection and monitoring procedures identify configuration changes and new vulnerabilities',
   'SOC2:CC7.2': 'System components are monitored for anomalies indicative of malicious acts',
   'SOC2:CC7.3': 'Security events are evaluated to determine whether they are incidents',
+  'SOC2:CC9.2': 'Risks associated with vendors and business partners are assessed and managed',
+  'ISO27:A.5.19': 'Information security in supplier relationships',
   'SOC2:CC8.1': 'Changes are authorized, designed, tested, approved and implemented',
   'ISO27:A.5.9': 'Inventory of information and other associated assets',
   'ISO27:A.5.15': 'Access control',

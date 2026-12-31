@@ -78,7 +78,7 @@ export const REG_UPDATES: RegUpdate[] = [
     appliesTo: { assetTypes: ['Agent', 'MCP Server', 'Model'] }, baseRelevance: 35,
     obligations: [
       ob('OB-004-1', '500.7', 'Limit access privileges of AI systems and the people who use them.', ['HC-04'], ['POL-006', 'POL-008'], ['OBJ-04']),
-      ob('OB-004-2', '500.11', 'Manage third-party AI service providers and their access to non-public information.', ['HC-07'], [], ['OBJ-05', 'OBJ-06']),
+      ob('OB-004-2', '500.11', 'Manage third-party AI service providers and their access to non-public information.', ['HC-07', 'HC-16'], [], ['OBJ-05', 'OBJ-06']),
       ob('OB-004-3', '500.13', 'Minimize and protect non-public information used by AI.', ['HC-01', 'HC-02'], ['POL-002'], ['OBJ-01', 'OBJ-05']),
     ],
   },
@@ -160,7 +160,7 @@ export const PENDING_UPDATES: RegUpdate[] = [
     whyRelevant: 'You call four external model providers through the gateway.',
     appliesTo: { assetTypes: ['Model', 'SaaS Copilot'], shadow: true }, baseRelevance: 30,
     obligations: [
-      ob('OB-011-1', '500.11', 'Maintain an inventory of third-party AI models and providers.', ['HC-12'], [], ['OBJ-05']),
+      ob('OB-011-1', '500.11', 'Maintain an inventory of third-party AI models and providers.', ['HC-12', 'HC-16'], [], ['OBJ-05']),
       ob('OB-011-2', '500.11(b)', 'Rotate credentials used to access third-party AI services.', ['HC-07'], ['POL-001'], ['OBJ-06']),
     ],
   },

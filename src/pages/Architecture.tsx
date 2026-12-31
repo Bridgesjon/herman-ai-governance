@@ -24,6 +24,7 @@ const RESPONSIBILITIES = [
   ['Define "good enough to launch" and bring a go/no-go recommendation', 'Launch Readiness → Intake eval gate', '#/launch', ['NIST:MANAGE 1.1', 'ISO:A.6.2.5']],
   ['Generate risk from objectives and implementation evidence, quantified in dollars (FAIR)', 'Objectives & Risk', '#/risk', ['NIST:GOVERN 1.4', 'NIST:MAP 4.1', 'ISO:A.5.2']],
   ['Track AI regulation, extract obligations and map them to controls before effective dates', 'Regulatory Intelligence', '#/regintel', ['NIST:GOVERN 1.4', 'ISO:A.2.2', 'SOC2:CC8.1']],
+  ['Tier AI vendors, run AI due diligence, monitor vendors and fourth parties continuously', 'Third-Party Risk', '#/vendors', ['SOC2:CC9.2', 'ISO27:A.5.19', 'ISO:A.10.3', 'NIST:GOVERN 6.1']],
   ['Define controls as code, test them continuously and collect hashed evidence (OSCAL export)', 'Compliance as Code', '#/compliance', ['SOC2:CC7.1', 'ISO27:A.8.15', 'NIST:GOVERN 1.4']],
   ['Manage AI infrastructure in Terraform with pre-apply policy checks and drift detection', 'Infrastructure as Code', '#/iac', ['SOC2:CC8.1', 'ISO27:A.8.9']],
   ['Write guardrails as versioned, unit-tested Rego for CI and the AI gateway', 'Policy as Code', '#/pac', ['SOC2:CC8.1', 'ISO27:A.8.32', 'OWASP:LLM01']],

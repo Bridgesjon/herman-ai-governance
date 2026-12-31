@@ -2,6 +2,7 @@ import type { AiAsset, IntakeRequest, MisuseAlert, Policy, Severity } from './ty
 import { ASSETS, POLICIES } from './seed'
 import { evaluate, PRESETS } from './gateway'
 import { FEATURES, type LaunchDecision } from './quality'
+import type { VendorView } from './tprm'
 
 // ---------- Infrastructure as Code ----------
 
@@ -323,7 +324,7 @@ export function gatewaySuite(policies: Policy[], assets: AiAsset[]) {
 
 export type CheckKind =
   | { kind: 'policy'; policyIds: string[] }
-  | { kind: 'drift' } | { kind: 'gateway-suite' } | { kind: 'shadow' } | { kind: 'alerts' } | { kind: 'launch' } | { kind: 'pac-tests' }
+  | { kind: 'drift' } | { kind: 'gateway-suite' } | { kind: 'shadow' } | { kind: 'alerts' } | { kind: 'launch' } | { kind: 'pac-tests' } | { kind: 'vendors' }
 
 export interface Control {
   id: string
@@ -345,6 +346,7 @@ export const CONNECTORS = [
   { id: 'herman-inventory', name: 'Herman AI inventory', kind: 'Registry' },
   { id: 'herman-detection', name: 'Herman detections', kind: 'SIEM' },
   { id: 'herman-quality', name: 'Herman launch reviews', kind: 'Quality' },
+  { id: 'herman-tprm', name: 'Herman third-party risk', kind: 'TPRM' },
 ]
 
 const C = (id: string, title: string, description: string, owner: string, severity: Severity, source: string, check: CheckKind, tags: string[], href: string): Control =>
@@ -365,6 +367,7 @@ export const CONTROLS: Control[] = [
   C('HC-12', 'No unregistered AI in use', 'Every AI endpoint seen on the network is registered, triaged or blocked.', 'ai-governance', 'Medium', 'herman-inventory', { kind: 'shadow' }, ['SOC2:CC6.1', 'ISO27:A.5.9', 'NIST:GOVERN 1.6', 'ISO:A.4.2'], '#/inventory'),
   C('HC-13', 'Critical AI alerts triaged', 'No Critical misuse alert is left in Open state.', 'secops', 'High', 'herman-detection', { kind: 'alerts' }, ['SOC2:CC7.3', 'ISO27:A.5.26', 'NIST:MANAGE 4.3'], '#/detection'),
   C('HC-14', 'AI features approved with launch evidence', 'Any AI feature approved through the Eval gate has a recorded Go or Conditional Go decision.', 'ai-quality', 'Medium', 'herman-quality', { kind: 'launch' }, ['SOC2:CC8.1', 'NIST:MANAGE 1.1', 'ISO:A.6.2.5'], '#/launch'),
+  C('HC-16', 'Critical AI vendors meet due-diligence requirements', 'Tier 1–2 vendors used by registered AI systems have no open blocking findings (questionnaire, contract, certifications, incidents).', 'vendor-risk', 'High', 'herman-tprm', { kind: 'vendors' }, ['SOC2:CC9.2', 'ISO27:A.5.19', 'ISO:A.10.3', 'NIST:GOVERN 6.1'], '#/vendors'),
   C('HC-15', 'Policy changes are tested and versioned', 'Every published policy has a version history and a passing unit-test suite.', 'grc-eng', 'Medium', 'github', { kind: 'pac-tests' }, ['SOC2:CC8.1', 'ISO27:A.8.32', 'NIST:GOVERN 1.4'], '#/pac'),
 ]
 
@@ -385,6 +388,7 @@ export interface CheckContext {
   alerts: MisuseAlert[]
   intake: IntakeRequest[]
   decisions: LaunchDecision[]
+  vendors?: VendorView[]
 }
 export interface CheckResult { status: 'pass' | 'fail'; detail: string; payload: Record<string, unknown> }
 
@@ -421,6 +425,11 @@ export function runControl(c: Control, x: CheckContext): CheckResult {
     const missing = approved.filter((f) => !x.decisions.some((d) => d.featureId === f.id && d.decision !== 'No-go'))
     return { status: missing.length ? 'fail' : 'pass', detail: missing.length ? `Approved without launch decision: ${missing.map((f) => f.name).join(', ')}` : `${approved.length} approved AI feature(s) with launch evidence`, payload: { approved: approved.map((f) => f.intakeId), missing: missing.map((f) => f.intakeId) } }
   }
+  if (ck.kind === 'vendors') {
+    const crit = (x.vendors ?? []).filter((v) => v.registered && v.tier <= 2)
+    const bad = crit.filter((v) => v.open.some((f) => f.blocking))
+    return { status: bad.length ? 'fail' : 'pass', detail: bad.length ? `${bad.length} critical vendor(s) with blocking findings: ${bad.map((v) => v.def.name).join(', ')}` : `${crit.length} critical vendors meet requirements`, payload: { vendors: crit.map((v) => ({ id: v.def.id, tier: v.tier, blocking: v.open.filter((f) => f.blocking).map((f) => f.text) })) } }
+  }
   const bad = x.tfPolicies.filter((p) => runTests(p.rule, p.tests).some((t) => !t.pass) || !p.history.length)
   return { status: bad.length ? 'fail' : 'pass', detail: bad.length ? `Failing tests: ${bad.map((p) => p.id).join(', ')}` : `${x.tfPolicies.length} policies versioned with passing tests`, payload: { policies: x.tfPolicies.map((p) => ({ id: p.id, version: p.history.length, tests: p.tests.length })) } }
 }
@@ -439,6 +448,7 @@ export function controlYaml(c: Control, policies: TfPolicy[]): string {
         : ck.kind === 'shadow' ? ['  type: query', `  source: ${c.source}`, '  query: assets[is_shadow && status == "Unregistered"]', '  pass_when: count == 0']
           : ck.kind === 'alerts' ? ['  type: query', `  source: ${c.source}`, '  query: alerts[severity == "Critical" && status == "Open"]', '  pass_when: count == 0']
             : ck.kind === 'launch' ? ['  type: query', `  source: ${c.source}`, '  query: approved_features without decision in [Go, Conditional Go]', '  pass_when: count == 0']
+              : ck.kind === 'vendors' ? ['  type: query', `  source: ${c.source}`, '  query: vendors[tier <= 2 && registered && open_findings.blocking]', '  pass_when: count == 0']
               : ['  type: ci', `  source: ${c.source}`, '  job: opa test policies/', '  pass_when: all policy tests pass']
   return [
     `id: ${c.id}`, `title: ${c.title}`, `description: ${c.description}`, `owner: ${c.owner}`, `severity: ${c.severity.toLowerCase()}`, 'frequency: continuous',

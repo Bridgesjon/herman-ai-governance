@@ -4,6 +4,7 @@ import { useStore } from './store'
 import { useQuality } from './qualityStore'
 import { sha256 } from './sha256'
 import { PENDING_UPDATES, type RegState } from './regintel'
+import { EVENT_POOL, SEED_EVENTS, VENDOR_DEFS, initialVendorStates, renewDate, vendorViews, type Contract, type VendorEvent, type VendorState } from './tprm'
 import {
   CONSOLE_CHANGES, CONTROLS, SEED_DRIFT, SEED_RESOURCES, SEED_TF_POLICIES, SLA_DAYS, fixResource, getField, planResources, runControl, seedPlans, setField, violations,
   type CheckResult, type Plan, type PolicyTest, type Resource, type Rule, type TfPolicy,
@@ -31,6 +32,10 @@ interface GState {
   regAssess: Record<string, RegState>
   regMap: Record<string, string[]>
   regPulled: { id: string; at: string }[]
+  vendors: Record<string, VendorState>
+  vendorEvents: VendorEvent[]
+  vendorCursor: number
+  vendorExceptions: Record<string, string>
 }
 
 const KEY = 'herman-grc-state-v1'
@@ -83,6 +88,7 @@ function initial(): GState {
       'REG-009': { assessment: 'Monitor', owner: 'GRC · K. Iyer', due: '', note: 'Voluntary; benchmark only.' },
     },
     regMap: {}, regPulled: [],
+    vendors: initialVendorStates(), vendorEvents: SEED_EVENTS, vendorCursor: 0, vendorExceptions: {},
     riskDecisions: [{ id: 'RD-101', riskId: 'RSK-04', decision: 'Accept', rationale: 'Residual agent risk within appetite; HITL on all write scopes. Revisit after MCP v2 rollout.', owner: 'Platform Security · A. Rivera', at: ago(24 * 20), expiresAt: addDays(ago(24 * 20), 90), gapSig: 'HC-13:1', ale: 1_050_000, execSignoff: false }],
   }
 }
@@ -104,10 +110,12 @@ function useGrcValue() {
   ref.current = state
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(state)) }, [state])
 
+  const vendors = useMemo(() => vendorViews(state.vendors, gov.state.assets, quality.state.batches, state.vendorEvents, state.vendorExceptions),
+    [state.vendors, gov.state.assets, quality.state.batches, state.vendorEvents, state.vendorExceptions])
   const current = useMemo(() => {
-    const ctx = { live: state.live, code: state.code, tfPolicies: state.tfPolicies, gwPolicies: gov.state.policies, assets: gov.state.assets, alerts: gov.state.alerts, intake: gov.state.intake, decisions: quality.state.decisions }
+    const ctx = { vendors, live: state.live, code: state.code, tfPolicies: state.tfPolicies, gwPolicies: gov.state.policies, assets: gov.state.assets, alerts: gov.state.alerts, intake: gov.state.intake, decisions: quality.state.decisions }
     return Object.fromEntries(CONTROLS.map((c) => [c.id, runControl(c, ctx)])) as Record<string, CheckResult>
-  }, [state.live, state.code, state.tfPolicies, gov.state.policies, gov.state.assets, gov.state.alerts, gov.state.intake, quality.state.decisions])
+  }, [state.live, state.code, state.tfPolicies, gov.state.policies, gov.state.assets, gov.state.alerts, gov.state.intake, quality.state.decisions, vendors])
   const currentRef = useRef(current)
   currentRef.current = current
   const signature = CONTROLS.map((c) => current[c.id].status).join('')
@@ -247,10 +255,50 @@ function useGrcValue() {
       setState((s) => ({ ...s, regPulled: [...s.regPulled, { id: next.id, at: new Date().toISOString() }], regAssess: { ...s.regAssess, [next.id]: { assessment: 'New', owner: '', due: '', note: '' } } }))
       toast(`New regulatory change: ${next.title}`, 'warn')
     },
+    sendDdq: (id: string) => {
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Sent', sentAt: new Date().toISOString() } } }))
+      toast(`AI due-diligence questionnaire sent to ${VENDOR_DEFS.find((v) => v.id === id)!.name}`, 'success')
+    },
+    receiveDdq: (id: string) => {
+      const def = VENDOR_DEFS.find((v) => v.id === id)!
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Received', answers: def.response } } }))
+      toast(`${def.name} returned the questionnaire`, 'info')
+    },
+    reviewDdq: (id: string) => {
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Reviewed', assessedAt: new Date().toISOString() } } }))
+      toast('Review completed; findings updated', 'success')
+    },
+    renewCert: (id: string, cert: string) => {
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], certs: s.vendors[id].certs.map((c) => (c.name === cert ? { ...c, expires: renewDate() } : c)) } } }))
+      toast(`Updated ${cert} report received and filed`, 'success')
+    },
+    amendContract: (id: string, clause: keyof Contract) => {
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], contract: { ...s.vendors[id].contract, [clause]: clause === 'breachHours' ? 72 : true } } } }))
+      toast('Contract amendment signed', 'success')
+    },
+    reviewVendorEvent: (eventId: string) => {
+      setState((s) => ({ ...s, vendorEvents: s.vendorEvents.map((e) => (e.id === eventId ? { ...e, status: 'Reviewed' } : e)) }))
+      toast(`${eventId} reviewed and closed`, 'success')
+    },
+    vendorException: (key: string, days: number) => {
+      setState((s) => ({ ...s, vendorExceptions: { ...s.vendorExceptions, [key]: new Date(Date.now() + days * 86400_000).toISOString() } }))
+      toast(`Exception granted for ${days} days`, 'warn')
+    },
+    vendorScan: () => {
+      const s0 = ref.current
+      const ev = EVENT_POOL[s0.vendorCursor % EVENT_POOL.length]
+      const id = `VE-${102 + s0.vendorCursor}`
+      setState((s) => ({
+        ...s, vendorCursor: s.vendorCursor + 1,
+        vendors: ev.effect ? { ...s.vendors, [ev.vendorId]: ev.effect(s.vendors[ev.vendorId]) } : s.vendors,
+        vendorEvents: [{ id, vendorId: ev.vendorId, at: new Date().toISOString(), type: ev.type, severity: ev.severity, text: ev.text, status: ev.autoClose ? 'Reviewed' : 'Open' }, ...s.vendorEvents],
+      }))
+      toast(`${VENDOR_DEFS.find((v) => v.id === ev.vendorId)!.name}: ${ev.type}`, ev.severity === 'High' ? 'error' : 'info')
+    },
     reset: () => { localStorage.removeItem(KEY); setState(initial()) },
   }
 
-  return { state, current, actions, planViolations }
+  return { state, current, actions, planViolations, vendors }
 }
 
 type Grc = ReturnType<typeof useGrcValue>

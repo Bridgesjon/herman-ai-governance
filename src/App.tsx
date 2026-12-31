@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket, Layers, FileCode2, ClipboardList, Target, Landmark } from 'lucide-react'
+import { LayoutDashboard, Boxes, ClipboardCheck, ShieldCheck, Activity, Siren, Network, RotateCcw, Radio, Pause, ShieldHalf, Menu, X, FlaskConical, Tags, Rocket, Layers, FileCode2, ClipboardList, Target, Landmark, Handshake } from 'lucide-react'
 import { useStore, useDerived } from './lib/store'
 import { POLICY_VERSION } from './lib/seed'
 import { Toasts, cx } from './components/ui'
@@ -18,6 +18,7 @@ import PolicyCode from './pages/PolicyCode'
 import Compliance from './pages/Compliance'
 import Risk from './pages/Risk'
 import RegIntel from './pages/RegIntel'
+import Vendors from './pages/Vendors'
 import { useReg } from './lib/useReg'
 import { useRisk } from './lib/useRisk'
 import { useGrc } from './lib/grcStore'
@@ -35,6 +36,7 @@ const NAV = [
   { id: 'launch', label: 'Launch Readiness', icon: Rocket },
   { id: 'risk', label: 'Objectives & Risk', icon: Target, section: 'GRC engineering' },
   { id: 'regintel', label: 'Regulatory Intelligence', icon: Landmark },
+  { id: 'vendors', label: 'Third-Party Risk', icon: Handshake },
   { id: 'compliance', label: 'Compliance as Code', icon: ClipboardList },
   { id: 'iac', label: 'Infrastructure as Code', icon: Layers },
   { id: 'pac', label: 'Policy as Code', icon: FileCode2 },
@@ -71,9 +73,10 @@ export default function App() {
     compliance: failingControls || undefined,
     risk: outOfAppetite || undefined,
     regintel: newRegs || undefined,
+    vendors: grc.vendors.filter((v) => v.visible && (v.rating === 'High' || v.rating === 'Critical')).length || undefined,
   }
 
-  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch, iac: Iac, pac: PolicyCode, compliance: Compliance, risk: Risk, regintel: RegIntel }[route.page]!
+  const Page = { overview: Overview, inventory: Inventory, intake: Intake, gateway: Gateway, observability: Observability, detection: Detection, architecture: Architecture, evals: EvalLab, labeling: Labeling, launch: Launch, iac: Iac, pac: PolicyCode, compliance: Compliance, risk: Risk, regintel: RegIntel, vendors: Vendors }[route.page]!
 
   return (
     <div className="flex h-full">
@@ -95,7 +98,7 @@ export default function App() {
               <a href={`#/${n.id}`} className={cx('flex items-center gap-2.5 rounded-md px-3 py-2 text-sm transition-colors', active ? 'bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-500/20' : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200')}>
                 <n.icon className="h-4 w-4" />
                 <span className="flex-1">{n.label}</span>
-                {counts[n.id] !== undefined && <span className={cx('rounded-full px-1.5 text-[10px] font-semibold', n.id === 'detection' || n.id === 'compliance' || n.id === 'risk' ? 'bg-rose-500/20 text-rose-300' : n.id === 'inventory' ? 'bg-violet-500/20 text-violet-300' : 'bg-amber-500/20 text-amber-300')}>{counts[n.id]}</span>}
+                {counts[n.id] !== undefined && <span className={cx('rounded-full px-1.5 text-[10px] font-semibold', n.id === 'detection' || n.id === 'compliance' || n.id === 'risk' || n.id === 'vendors' ? 'bg-rose-500/20 text-rose-300' : n.id === 'inventory' ? 'bg-violet-500/20 text-violet-300' : 'bg-amber-500/20 text-amber-300')}>{counts[n.id]}</span>}
               </a>
               </div>
             )
