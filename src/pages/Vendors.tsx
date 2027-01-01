@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { Handshake, Radar, Download, Send, Inbox, ClipboardCheck, FileSignature, BadgeCheck, CheckCircle2, XCircle, Sparkles, Network, ShieldAlert, ArrowRight } from 'lucide-react'
+import { Handshake, Radar, Download, FileSignature, BadgeCheck, CheckCircle2, XCircle, Network, ShieldAlert, ArrowRight } from 'lucide-react'
 import { Badge, Card, PageHeader, SeverityBadge, cx, type Tone } from '../components/ui'
 import { Metric } from '../components/quality'
 import { useStore } from '../lib/store'
 import { useGrc } from '../lib/grcStore'
-import { QUESTIONS, daysFrom, fmtAnswer, type Contract, type DdqStatus, type Finding, type VendorView } from '../lib/tprm'
+import { daysFrom, type Contract, type Finding, type VendorView } from '../lib/tprm'
+import AdaptiveAssessment, { DDQ_TONE } from '../components/AdaptiveAssessment'
 import { download, timeAgo, toCsv } from '../lib/util'
 
 const TIER_TONE: Record<number, Tone> = { 1: 'red', 2: 'orange', 3: 'amber', 4: 'slate' }
-const DDQ_TONE: Record<DdqStatus, Tone> = { 'Not sent': 'red', Sent: 'amber', Received: 'sky', Reviewed: 'green' }
 const CLAUSES: { key: keyof Contract; label: string }[] = [
   { key: 'dpa', label: 'Data processing agreement' },
   { key: 'noTraining', label: 'No training on customer data' },
@@ -23,7 +23,7 @@ function FindingRow({ v, f }: { v: VendorView; f: Finding }) {
     : f.cert ? { label: 'Request updated report', run: () => actions.renewCert(v.def.id, f.cert!) }
       : f.clause ? { label: 'Amend contract', run: () => actions.amendContract(v.def.id, f.clause!) }
         : f.key.endsWith(':ddq') && v.st.ddq === 'Not sent' ? { label: 'Send questionnaire', run: () => actions.sendDdq(v.def.id) }
-          : f.key.endsWith(':ddq') && v.st.ddq === 'Received' ? { label: 'Complete review', run: () => actions.reviewDdq(v.def.id) }
+          : f.key.endsWith(':ddq') && (v.st.ddq === 'Received' || v.st.ddq === 'In progress') && !v.assessment?.unanswered.length ? { label: 'Complete review', run: () => actions.reviewDdq(v.def.id) }
             : f.source === 'Inventory' ? { label: 'Open AI inventory', run: () => { window.location.hash = '#/inventory' } } : null
   return (
     <div className={cx('flex flex-wrap items-center gap-2 border-t border-slate-800 px-4 py-2.5 first:border-t-0', f.excepted && 'opacity-50')}>
@@ -41,8 +41,6 @@ function FindingRow({ v, f }: { v: VendorView; f: Finding }) {
 function Detail({ v }: { v: VendorView }) {
   const { actions } = useGrc()
   const gov = useStore()
-  const answers = v.st.answers
-  const flags = answers ? QUESTIONS.filter((q) => !q.pass(answers[q.id])) : []
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -67,39 +65,7 @@ function Detail({ v }: { v: VendorView }) {
           <div className="mt-1 flex flex-wrap gap-1">{v.st.subprocessors.length ? v.st.subprocessors.map((s) => <Badge key={s}>{s}</Badge>) : <span className="text-[11px] text-slate-500">none disclosed</span>}</div>
         </Card>
 
-        <Card className="xl:col-span-2" title={<span className="flex items-center gap-2">AI due-diligence questionnaire <Badge tone={DDQ_TONE[v.st.ddq]}>{v.st.ddq}</Badge></span>}
-          subtitle={v.st.ddq === 'Sent' ? `Sent ${timeAgo(v.st.sentAt!)}` : v.st.assessedAt ? `Reviewed ${timeAgo(v.st.assessedAt)}` : '10 AI-specific questions'}
-          actions={<div className="flex gap-2">
-            {(v.st.ddq === 'Not sent' || v.st.ddq === 'Reviewed') && <button className="btn-secondary btn-xs" onClick={() => actions.sendDdq(v.def.id)}><Send className="h-3.5 w-3.5" /> {v.st.ddq === 'Reviewed' ? 'Reassess' : 'Send questionnaire'}</button>}
-            {v.st.ddq === 'Sent' && <button className="btn-secondary btn-xs" onClick={() => actions.receiveDdq(v.def.id)}><Inbox className="h-3.5 w-3.5" /> Simulate vendor response</button>}
-            {v.st.ddq === 'Received' && <button className="btn-primary btn-xs" onClick={() => actions.reviewDdq(v.def.id)}><ClipboardCheck className="h-3.5 w-3.5" /> Complete review</button>}
-          </div>} bodyClass="p-0">
-          {answers && (v.st.ddq === 'Received' || v.st.ddq === 'Reviewed') && (
-            <div className="flex items-start gap-2 border-b border-slate-800 bg-violet-500/5 px-4 py-2.5 text-xs text-violet-200">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>Herman review: {flags.length ? `${flags.filter((q) => q.blocking).length} blocking and ${flags.filter((q) => !q.blocking).length} advisory answers miss your requirements. ${flags.filter((q) => q.blocking).map((q) => q.text.replace(/\?$/, '')).join('; ')}${flags.some((q) => q.blocking) ? '. Ask for remediation or contract terms before renewal.' : ''}` : 'All answers meet your requirements.'}</div>
-            </div>
-          )}
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead><tr><th className="th">Question</th><th className="th">Requirement</th><th className="th">Answer</th><th className="th">Review</th></tr></thead>
-              <tbody>
-                {QUESTIONS.map((q) => {
-                  const a = answers?.[q.id]
-                  const show = answers && (v.st.ddq === 'Received' || v.st.ddq === 'Reviewed')
-                  return (
-                    <tr key={q.id}>
-                      <td className="td text-xs text-slate-300">{q.text} {q.blocking && <Badge>blocking</Badge>}</td>
-                      <td className="td text-xs text-slate-400 whitespace-nowrap">{q.requirement}</td>
-                      <td className="td text-xs text-slate-200 whitespace-nowrap">{show ? fmtAnswer(q, a) : '—'}</td>
-                      <td className="td">{show ? (q.pass(a!) ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <XCircle className={cx('h-4 w-4', q.blocking ? 'text-rose-400' : 'text-amber-400')} />) : <span className="text-[11px] text-slate-600">pending</span>}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+        <AdaptiveAssessment key={v.def.id} v={v} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -153,7 +119,7 @@ export default function Vendors({ params }: { params: URLSearchParams }) {
   return (
     <>
       <PageHeader icon={<Handshake className="h-5 w-5" />} title="Third-Party Risk"
-        subtitle="Every AI vendor Herman can see (model providers, SaaS AI, labeling vendors and those found through shadow AI), tiered by the data and systems that depend on them, assessed with AI-specific due diligence and monitored continuously."
+        subtitle="Every AI vendor Herman can see (model providers, SaaS AI, labeling vendors and those found through shadow AI), tiered by the data and systems that depend on them, assessed with an adaptive risk assessment and monitored continuously."
         actions={<>
           <button className="btn-secondary btn-xs" onClick={exportCsv}><Download className="h-3.5 w-3.5" /> Vendor CSV</button>
           <button className="btn-primary btn-xs" onClick={actions.vendorScan}><Radar className="h-3.5 w-3.5" /> Run monitoring scan</button>

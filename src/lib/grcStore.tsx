@@ -4,7 +4,7 @@ import { useStore } from './store'
 import { useQuality } from './qualityStore'
 import { sha256 } from './sha256'
 import { PENDING_UPDATES, type RegState } from './regintel'
-import { EVENT_POOL, SEED_EVENTS, VENDOR_DEFS, initialVendorStates, renewDate, vendorViews, type Contract, type VendorEvent, type VendorState } from './tprm'
+import { EVENT_POOL, SEED_EVENTS, VENDOR_DEFS, initialVendorStates, renewDate, vendorViews, type Answer, type Contract, type VendorEvent, type VendorState } from './tprm'
 import {
   CONSOLE_CHANGES, CONTROLS, SEED_DRIFT, SEED_RESOURCES, SEED_TF_POLICIES, SLA_DAYS, fixResource, getField, planResources, runControl, seedPlans, setField, violations,
   type CheckResult, type Plan, type PolicyTest, type Resource, type Rule, type TfPolicy,
@@ -256,13 +256,26 @@ function useGrcValue() {
       toast(`New regulatory change: ${next.title}`, 'warn')
     },
     sendDdq: (id: string) => {
-      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Sent', sentAt: new Date().toISOString() } } }))
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Sent', sentAt: new Date().toISOString(), answers: undefined } } }))
       toast(`AI due-diligence questionnaire sent to ${VENDOR_DEFS.find((v) => v.id === id)!.name}`, 'success')
     },
     receiveDdq: (id: string) => {
       const def = VENDOR_DEFS.find((v) => v.id === id)!
       setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Received', answers: def.response } } }))
-      toast(`${def.name} returned the questionnaire`, 'info')
+      toast(`${def.name} answered the adaptive assessment`, 'info')
+    },
+    setAnswer: (id: string, qid: string, value: Answer | undefined) => {
+      setState((s) => {
+        const v = s.vendors[id]
+        const answers = { ...(v.answers ?? {}) }
+        if (value === undefined) delete answers[qid]
+        else answers[qid] = value
+        return { ...s, vendors: { ...s.vendors, [id]: { ...v, answers, ddq: v.ddq === 'Received' ? 'Received' : 'In progress' } } }
+      })
+    },
+    startAssessment: (id: string) => {
+      setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'In progress', answers: {} } } }))
+      toast('Internal assessment started', 'info')
     },
     reviewDdq: (id: string) => {
       setState((s) => ({ ...s, vendors: { ...s.vendors, [id]: { ...s.vendors[id], ddq: 'Reviewed', assessedAt: new Date().toISOString() } } }))

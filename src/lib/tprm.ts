@@ -1,35 +1,23 @@
 import type { AiAsset, DataClass, Severity } from './types'
+import { DEFAULT_RESPONSE, assess, fmtA, type Answer, type AssessmentResult, type Profile } from './assessment'
+
+export type { Answer }
 
 export type VendorCategory = 'Model provider' | 'Cloud AI platform' | 'SaaS AI' | 'Developer tools' | 'Labeling vendor'
-export type DdqStatus = 'Not sent' | 'Sent' | 'Received' | 'Reviewed'
-export type Answer = boolean | number
+export type DdqStatus = 'Not sent' | 'Sent' | 'In progress' | 'Received' | 'Reviewed'
 export interface Cert { name: string; expires: string }
 export interface Contract { dpa: boolean; noTraining: boolean; aiAddendum: boolean; breachHours: number | null }
 export interface VendorState { ddq: DdqStatus; answers?: Record<string, Answer>; sentAt?: string; assessedAt?: string; certs: Cert[]; contract: Contract; subprocessors: string[] }
 export interface VendorDef { id: string; name: string; category: VendorCategory; services: string; matches: string[]; labelingId?: string; fictional?: boolean; defaults: VendorState; response: Record<string, Answer> }
 export interface VendorEvent { id: string; vendorId: string; at: string; type: 'Security incident' | 'Certification lapsed' | 'Certification renewed' | 'Model change' | 'Subprocessor added'; severity: Severity; text: string; status: 'Open' | 'Reviewed' }
 
-export interface Question { id: string; text: string; requirement: string; pass: (a: Answer) => boolean; blocking: boolean; fmt?: (a: Answer) => string }
-export const QUESTIONS: Question[] = [
-  { id: 'train', text: 'Do you use customer prompts or outputs to train or improve models?', requirement: 'No', pass: (a) => a === false, blocking: true },
-  { id: 'retention', text: 'Default retention of prompts and outputs', requirement: '≤ 30 days', pass: (a) => typeof a === 'number' && a <= 30, blocking: true, fmt: (a) => `${a} days` },
-  { id: 'zdr', text: 'Is a zero-data-retention option available?', requirement: 'Yes', pass: (a) => a === true, blocking: false },
-  { id: 'soc2', text: 'Current SOC 2 Type II report available?', requirement: 'Yes', pass: (a) => a === true, blocking: true },
-  { id: 'aims', text: 'ISO/IEC 42001 certified or in progress?', requirement: 'Yes', pass: (a) => a === true, blocking: false },
-  { id: 'breach', text: 'Breach notification commitment', requirement: '≤ 72 hours', pass: (a) => typeof a === 'number' && a <= 72, blocking: true, fmt: (a) => `${a} hours` },
-  { id: 'modelNotice', text: 'Advance notice before model or behavior changes', requirement: '≥ 30 days', pass: (a) => typeof a === 'number' && a >= 30, blocking: false, fmt: (a) => `${a} days` },
-  { id: 'subproc', text: 'Subprocessor list published with change notice?', requirement: 'Yes', pass: (a) => a === true, blocking: true },
-  { id: 'abuse', text: 'Abuse monitoring and red-teaming program in place?', requirement: 'Yes', pass: (a) => a === true, blocking: false },
-  { id: 'residency', text: 'US/EU data residency options?', requirement: 'Yes', pass: (a) => a === true, blocking: false },
-]
-export const fmtAnswer = (q: Question, a: Answer | undefined) => (a === undefined ? '—' : q.fmt ? q.fmt(a) : a ? 'Yes' : 'No')
-
 const day = 86400_000
 const iso = (d: number) => new Date(Date.now() + d * day).toISOString()
 const date = (d: number) => iso(d).slice(0, 10)
-const GOOD: Record<string, Answer> = { train: false, retention: 30, zdr: true, soc2: true, aims: true, breach: 72, modelNotice: 60, subproc: true, abuse: true, residency: true }
+const GOOD: Record<string, Answer> = DEFAULT_RESPONSE
 const full: Contract = { dpa: true, noTraining: true, aiAddendum: true, breachHours: 72 }
 const none: Contract = { dpa: false, noTraining: false, aiAddendum: false, breachHours: null }
+const ATLAS: Record<string, Answer> = { ...GOOD, train: true, optout: false, isolation: false, retention: 180, zdr: false, breach: 120, breachContract: true, subproc: false, subprocNda: false, aims: false, offshore: true, offshoreControls: false, vdi: false, incidents12: true, incidentRca: false }
 const reviewed = (daysAgo: number, answers: Record<string, Answer>) => ({ ddq: 'Reviewed' as DdqStatus, answers, assessedAt: iso(-daysAgo), sentAt: iso(-daysAgo - 20) })
 
 export const VENDOR_DEFS: VendorDef[] = [
@@ -49,11 +37,11 @@ export const VENDOR_DEFS: VendorDef[] = [
     defaults: { ddq: 'Sent', sentAt: iso(-21), certs: [{ name: 'SOC 2 Type II', expires: date(100) }], contract: { ...full, noTraining: false, aiAddendum: false }, subprocessors: ['AWS', 'Anthropic', 'OpenAI'] } },
   { id: 'VEN-08', name: 'Northwind Labeling', category: 'Labeling vendor', services: 'Triple-labeling of eval and golden-set data', matches: [], labelingId: 'northwind', fictional: true, response: { ...GOOD, retention: 90, aims: false, zdr: false },
     defaults: { ...reviewed(180, { ...GOOD, retention: 90, aims: false, zdr: false }), certs: [{ name: 'SOC 2 Type II', expires: date(-10) }], contract: { ...full, breachHours: 48 }, subprocessors: ['AWS'] } },
-  { id: 'VEN-09', name: 'Atlas Data Ops', category: 'Labeling vendor', services: 'Overflow labeling capacity for contracts and incidents', matches: [], labelingId: 'atlas', fictional: true, response: { ...GOOD, train: true, retention: 180, breach: 120, subproc: false, aims: false, zdr: false },
-    defaults: { ddq: 'Received', sentAt: iso(-25), answers: { ...GOOD, train: true, retention: 180, breach: 120, subproc: false, aims: false, zdr: false }, certs: [{ name: 'SOC 2 Type II', expires: date(120) }], contract: { ...full, noTraining: false, aiAddendum: false, breachHours: null }, subprocessors: ['Undisclosed offshore annotation partner'] } },
+  { id: 'VEN-09', name: 'Atlas Data Ops', category: 'Labeling vendor', services: 'Overflow labeling capacity for contracts and incidents', matches: [], labelingId: 'atlas', fictional: true, response: ATLAS,
+    defaults: { ddq: 'Received', sentAt: iso(-25), answers: ATLAS, certs: [{ name: 'SOC 2 Type II', expires: date(120) }], contract: { ...full, noTraining: false, aiAddendum: false, breachHours: null }, subprocessors: ['Undisclosed offshore annotation partner'] } },
   { id: 'VEN-10', name: 'Otter.ai', category: 'SaaS AI', services: 'Meeting transcription found via shadow AI discovery', matches: ['Otter.ai'], response: { ...GOOD, aims: false, residency: false },
     defaults: { ddq: 'Not sent', certs: [], contract: none, subprocessors: [] } },
-  { id: 'VEN-11', name: 'DeepSeek', category: 'Model provider', services: 'API traffic found via shadow AI discovery', matches: ['DeepSeek'], response: { ...GOOD, retention: 365, soc2: false, aims: false, residency: false, breach: 168 },
+  { id: 'VEN-11', name: 'DeepSeek', category: 'Model provider', services: 'API traffic found via shadow AI discovery', matches: ['DeepSeek'], response: { ...GOOD, retention: 365, zdr: false, soc2: false, soc2alt: false, aims: false, residency: false, breach: 168, breachContract: false, train: true, optout: false, subproc: false, subprocNda: false },
     defaults: { ddq: 'Not sent', certs: [], contract: none, subprocessors: [] } },
   { id: 'VEN-12', name: 'Hugging Face', category: 'Model provider', services: 'Inference endpoint found via shadow AI discovery', matches: ['Hugging Face'], response: { ...GOOD, aims: false },
     defaults: { ddq: 'Not sent', certs: [], contract: none, subprocessors: ['AWS'] } },
@@ -90,6 +78,8 @@ export interface VendorView {
   events: VendorEvent[]
   visible: boolean
   registered: boolean
+  profile: Profile
+  assessment: AssessmentResult | null
 }
 
 const DATA_W: Record<DataClass, number> = { Public: 5, Internal: 15, Confidential: 30, Restricted: 40 }
@@ -97,6 +87,7 @@ const CAT_W: Record<VendorCategory, number> = { 'Model provider': 15, 'Cloud AI 
 const ORDER: DataClass[] = ['Public', 'Internal', 'Confidential', 'Restricted']
 const SEV_W: Record<Severity, number> = { Critical: 0.45, High: 0.3, Medium: 0.12, Low: 0.04 }
 
+const AI_SUBPROCESSORS = ['Anthropic', 'OpenAI', 'LLM']
 export const daysFrom = (d: string) => Math.round((new Date(d).getTime() - Date.now()) / day)
 
 export function vendorViews(states: Record<string, VendorState>, assets: AiAsset[], batches: { vendorId: string }[], events: VendorEvent[], exceptions: Record<string, string>): VendorView[] {
@@ -111,12 +102,22 @@ export function vendorViews(states: Record<string, VendorState>, assets: AiAsset
     const inherent = Math.min(100, (dataMax ? DATA_W[dataMax] : 0) + Math.min(20, 4 * (linked.length + nb)) + (linked.some((a) => a.riskTier === 'High' || a.riskTier === 'Critical') ? 15 : 0) + CAT_W[def.category] + (shadow.length ? 10 : 0))
     const tier = (inherent >= 70 ? 1 : inherent >= 50 ? 2 : inherent >= 30 ? 3 : 4) as VendorView['tier']
     const registered = reg.length > 0 || nb > 0
+    const profile: Profile = {
+      tier, category: def.category, dataMax, aiModels: def.category !== 'Labeling vendor', humanWorkforce: def.category === 'Labeling vendor',
+      agentAccess: linked.some((a) => a.type === 'Agent' && a.mcpTools.length > 0), subprocessors: st.subprocessors.length,
+      aiSubprocessors: st.subprocessors.some((x) => AI_SUBPROCESSORS.some((n) => x.includes(n))),
+    }
+    const assessment = st.answers ? assess(profile, st.answers) : null
     const f: Finding[] = []
     if (st.ddq === 'Not sent') f.push({ key: `${def.id}:ddq`, severity: tier <= 2 ? 'High' : 'Medium', source: 'Due diligence', text: 'No AI due-diligence questionnaire on file', blocking: registered && tier <= 2 })
     if (st.ddq === 'Sent') f.push({ key: `${def.id}:ddq`, severity: 'Medium', source: 'Due diligence', text: `Questionnaire outstanding (sent ${-daysFrom(st.sentAt!)} days ago)`, blocking: false })
     if (st.ddq === 'Received') f.push({ key: `${def.id}:ddq`, severity: 'Medium', source: 'Due diligence', text: 'Questionnaire received; review not completed', blocking: false })
-    if (st.ddq === 'Reviewed' && st.answers) {
-      for (const q of QUESTIONS) if (!q.pass(st.answers[q.id])) f.push({ key: `${def.id}:q:${q.id}`, severity: q.blocking ? 'High' : 'Low', source: 'Due diligence', text: `${q.text} Answered ${fmtAnswer(q, st.answers[q.id])}; requirement ${q.requirement}.`, blocking: q.blocking })
+    if (st.ddq === 'In progress') f.push({ key: `${def.id}:ddq`, severity: 'Medium', source: 'Due diligence', text: 'Assessment in progress; not yet submitted', blocking: false })
+    if (st.ddq === 'Reviewed' && assessment) {
+      for (const r of assessment.results) {
+        if (r.status === 'fail') f.push({ key: `${def.id}:q:${r.q.id}`, severity: r.q.blocking ? 'High' : 'Low', source: 'Due diligence', text: `${r.q.text} Answered ${fmtA(r.q, r.answer)}; requirement ${r.q.requirement}.`, blocking: r.q.blocking })
+      }
+      if (assessment.unanswered.length) f.push({ key: `${def.id}:unanswered`, severity: 'Medium', source: 'Due diligence', text: `${assessment.unanswered.length} adaptive question(s) unanswered after scope changed`, blocking: false })
       if (st.assessedAt && daysFrom(st.assessedAt) < -365) f.push({ key: `${def.id}:reassess`, severity: 'Medium', source: 'Due diligence', text: `Annual reassessment overdue (last ${-daysFrom(st.assessedAt)} days ago)`, blocking: false })
     }
     if (registered || st.ddq !== 'Not sent') {
@@ -140,7 +141,7 @@ export function vendorViews(states: Record<string, VendorState>, assets: AiAsset
     const weakness = Math.min(1, open.reduce((a, x) => a + SEV_W[x.severity], 0))
     const residual = Math.round(inherent * (0.25 + 0.75 * weakness))
     const rating: Severity = residual >= 60 ? 'Critical' : residual >= 40 ? 'High' : residual >= 20 ? 'Medium' : 'Low'
-    return { def, st, assets: linked, shadow, batches: nb, dataMax, inherent, tier, findings, open, residual, rating, certStatus, events: evs, visible: linked.length > 0 || nb > 0 || st.ddq !== 'Not sent', registered }
+    return { def, st, assets: linked, shadow, batches: nb, dataMax, inherent, tier, findings, open, residual, rating, certStatus, events: evs, visible: linked.length > 0 || nb > 0 || st.ddq !== 'Not sent', registered, profile, assessment }
   })
 }
 
